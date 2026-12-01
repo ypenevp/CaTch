@@ -10,6 +10,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StreamUtils;
+import org.springframework.web.util.HtmlUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -87,6 +88,26 @@ public class EmailService {
             mailSender.send(message);
         } catch (MessagingException | MailException exception) {
             throw new EmailDeliveryException("Unable to send fall alert email", exception);
+        }
+    }
+
+    public void sendRelativeInvitationEmail(String recipient, String relativeUsername, String inviterUsername) {
+        String content = loadTemplate("templates/relative-invitation.html")
+                .replace("{{RELATIVE_USERNAME}}", HtmlUtils.htmlEscape(relativeUsername))
+                .replace("{{INVITER_USERNAME}}", HtmlUtils.htmlEscape(inviterUsername));
+        MimeMessage message = mailSender.createMimeMessage();
+
+        try {
+            MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, StandardCharsets.UTF_8.name());
+            helper.setFrom(sender);
+            helper.setTo(recipient);
+            helper.setSubject(inviterUsername + " invited you to CaTch as a relative");
+            helper.setText(content, true);
+            helper.addInline("catch-logo", "email-logo.png", new ClassPathResource("templates/images/email-logo.png"), "image/png");
+
+            mailSender.send(message);
+        } catch (MessagingException | MailException exception) {
+            throw new EmailDeliveryException("Unable to send relative invitation email", exception);
         }
     }
 

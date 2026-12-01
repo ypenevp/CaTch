@@ -6,11 +6,14 @@ import com.legends.server.exception.custom.EmailDeliveryException;
 import com.legends.server.notification.entity.NotificationDeliveryStatus;
 import com.legends.server.notification.repository.NotificationRepository;
 import com.legends.server.notification.repository.UserPushTokenRepository;
+import com.legends.server.relative.event.RelativeInvitedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.Map;
 
@@ -52,6 +55,21 @@ public class NotificationDeliveryService {
                 notification.setEmailStatus(NotificationDeliveryStatus.FAILED);
             }
         });
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void deliverRelativeInvitationEmail(RelativeInvitedEvent event) {
+        try {
+            emailService.sendRelativeInvitationEmail(
+                    event.relativeEmail(),
+                    event.relativeUsername(),
+                    event.inviterUsername()
+            );
+            log.info("Invitation email for invitation {} sent", event.invitationId());
+        } catch (EmailDeliveryException exception) {
+            log.warn("Invitation email for invitation {} failed: {}", event.invitationId(), exception.getMessage());
+        }
     }
 
     @Async

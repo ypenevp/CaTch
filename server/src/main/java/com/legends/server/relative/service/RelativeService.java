@@ -15,8 +15,10 @@ import com.legends.server.relative.dto.response.RelativeInvitationResponse;
 import com.legends.server.relative.dto.response.RelativeResponse;
 import com.legends.server.relative.entity.UserRelative;
 import com.legends.server.relative.entity.UserRelativeStatus;
+import com.legends.server.relative.event.RelativeInvitedEvent;
 import com.legends.server.relative.repository.UserRelativeRepository;
 import com.legends.server.security.JwtUtil;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -31,17 +33,20 @@ public class RelativeService {
     private final UserRepository userRepository;
     private final JwtUtil jwtUtil;
     private final RefreshTokenService refreshTokenService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public RelativeService(
             UserRelativeRepository userRelativeRepository,
             UserRepository userRepository,
             JwtUtil jwtUtil,
-            RefreshTokenService refreshTokenService
+            RefreshTokenService refreshTokenService,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.userRelativeRepository = userRelativeRepository;
         this.userRepository = userRepository;
         this.jwtUtil = jwtUtil;
         this.refreshTokenService = refreshTokenService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -66,7 +71,15 @@ public class RelativeService {
         link.setRelative(relative);
         link.setStatus(UserRelativeStatus.PENDING);
 
-        return RelativeResponse.from(userRelativeRepository.save(link));
+        UserRelative saved = userRelativeRepository.save(link);
+        eventPublisher.publishEvent(new RelativeInvitedEvent(
+                saved.getId(),
+                relative.getEmail(),
+                relative.getUsername(),
+                user.getUsername()
+        ));
+
+        return RelativeResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
