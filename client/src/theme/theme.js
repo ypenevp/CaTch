@@ -26,6 +26,10 @@ export const theme = {
   danger: '#B91C1C',
   dangerSoft: '#FEF2F2',
   dangerBorder: '#FECACA',
+  onDangerOutline: 'rgba(255,255,255,0.6)',
+
+  overlay: 'rgba(15,23,42,0.45)',
+  handle: '#CBD5E1',
 
   metric: {
     heart: { color: '#E11D48', bg: '#FFF1F2', light: '#FDA4AF' },
@@ -82,6 +86,14 @@ export const theme = {
     bar: {
       elevation: 8, shadowColor: '#0F172A', shadowOpacity: 0.08,
       shadowRadius: 12,
+    },
+    alert: {
+      elevation: 4, shadowColor: '#B91C1C', shadowOpacity: 0.3,
+      shadowOffset: { width: 0, height: 6 }, shadowRadius: 12,
+    },
+    fab: {
+      elevation: 4, shadowColor: '#2563EB', shadowOpacity: 0.3,
+      shadowOffset: { width: 0, height: 3 }, shadowRadius: 8,
     },
   },
 

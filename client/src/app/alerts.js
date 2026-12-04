@@ -1,9 +1,9 @@
 import { ActivityIndicator, FlatList, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import PrimaryButton from "@/components/PrimaryButton";
 import RetryBox from "@/components/RetryBox";
 import { useMarkNotificationRead, useNotifications } from "@/hooks/useNotifications";
+import { useOpenDevice } from "@/hooks/useRelatives";
 import useAuthStore from "@/store/AuthStore";
 import useUIStore from "@/store/UIStore";
 import { formatTimeAgo } from "@/utils/formatLastSeen";
@@ -58,17 +58,17 @@ function EmptyState({ isLoggedIn, isPending, isError, error, onRetry, retrying }
 }
 
 export default function AlertsScreen() {
-  const router = useRouter();
   const isLoggedIn = useAuthStore((s) => !!s.user);
   const {
     data: alerts = [], isPending, isError, error, refetch, isRefetching,
     fetchNextPage, hasNextPage, isFetchingNextPage,
   } = useNotifications();
   const markRead = useMarkNotificationRead();
+  const openDevice = useOpenDevice();
 
   const openAlert = (alert) => {
     if (!alert.readAt) markRead.mutate(alert.id);
-    router.push(`/devices/${encodeURIComponent(alert.deviceId)}`);
+    openDevice(alert.deviceId);
   };
 
   return (

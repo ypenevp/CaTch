@@ -1,9 +1,24 @@
+import { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons, FontAwesome6 } from "@expo/vector-icons";
 import { useIsFocused, useRouter } from "expo-router";
 import BraceletArt from "@/components/BraceletArt";
+import ErrorBox from "@/components/ErrorBox";
+import FallAlertCard from "@/components/FallAlertCard";
+import InvitationCard from "@/components/InvitationCard";
+import InviteRelativeSheet from "@/components/InviteRelativeSheet";
+import PersonCard from "@/components/PersonCard";
 import PrimaryButton from "@/components/PrimaryButton";
 import RetryBox from "@/components/RetryBox";
+import { useMarkNotificationRead } from "@/hooks/useNotifications";
+import {
+  useAcceptInvitation,
+  useDeclineInvitation,
+  useInvitations,
+  useMyRelatives,
+  useWatchedFalls,
+  useWatchedPeople,
+} from "@/hooks/useRelatives";
 import { useProfile } from "@/hooks/useProfile";
 import { useDeviceEvents } from "@/hooks/useDeviceEvents";
 import { useDevices } from "@/hooks/useDevices";
@@ -193,6 +208,115 @@ function AccountCard() {
   );
 }
 
+function FamilySection() {
+  const router = useRouter();
+  const isFocused = useIsFocused();
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const invitations = useInvitations();
+  const mine = useMyRelatives();
+  const watched = useWatchedPeople({ live: isFocused });
+  const falls = useWatchedFalls(watched.people);
+  const accept = useAcceptInvitation();
+  const decline = useDeclineInvitation();
+  const markSeen = useMarkNotificationRead();
+  useDeviceEvents(watched.people.flatMap((p) => p.devices.map((d) => d.deviceId)), { enabled: isFocused });
+
+  const openPerson = (person) => router.push({ pathname: "/family/[userId]", params: { userId: String(person.id) } });
+  const pendingInvitation = accept.isPending ? accept.variables : decline.isPending ? decline.variables : null;
+  const fallen = watched.people.filter((p) => falls.has(p.id));
+  const others = watched.people.filter((p) => !falls.has(p.id));
+  const actionError = accept.error ?? decline.error ?? markSeen.error;
+  const viewers = (mine.data ?? []).filter((r) => r.status === "ACCEPTED").length;
+  const pendingViewers = (mine.data ?? []).length - viewers;
+  const isEmpty = !invitations.data?.length && !watched.people.length && !mine.data?.length && !watched.error;
+
+  if (invitations.isLoading || watched.isLoading) {
+    return <ActivityIndicator color={theme.primary} style={{ marginTop: theme.space.xl }} />;
+  }
+
+  return (
+    <>
+      <SectionHeader title="Family" />
+
+      <View style={{ gap: 14 }}>
+        {actionError && <ErrorBox message={actionError.message} />}
+        {invitations.error && <ErrorBox message={invitations.error.message} />}
+
+        {isEmpty && (
+          <View style={{ ...card, padding: theme.space.lg, gap: theme.space.md }}>
+            <Text style={{ fontFamily: theme.font.regular, fontSize: theme.size.sm, lineHeight: 20, color: theme.textMuted }}>
+              Invite someone to see your bracelet live and get your fall alerts. When someone invites you, the invitation shows up here.
+            </Text>
+            <PrimaryButton title="Invite a relative" icon="person-add-outline" onPress={() => setInviteOpen(true)} style={{ height: 48 }} />
+          </View>
+        )}
+
+        {invitations.data?.map((invitation) => (
+          <InvitationCard
+            key={invitation.id}
+            invitation={invitation}
+            busy={pendingInvitation === invitation.id}
+            onAccept={() => accept.mutate(invitation.id)}
+            onDecline={() => decline.mutate(invitation.id)}
+          />
+        ))}
+
+        {fallen.map((person) => {
+          const fall = falls.get(person.id);
+          return (
+            <FallAlertCard
+              key={person.id}
+              username={person.username}
+              fall={fall}
+              onOpen={() => openPerson(person)}
+              onSeen={() => markSeen.mutate(fall.id)}
+              seeing={markSeen.isPending && markSeen.variables === fall.id}
+            />
+          );
+        })}
+
+        {watched.error ? (
+          <RetryBox message={watched.error.message} onRetry={watched.refetch} busy={watched.isFetching} />
+        ) : others.length > 0 && (
+          <>
+            <Text accessibilityRole="header" style={{ fontFamily: theme.font.semibold, fontSize: theme.size.md, color: theme.text, marginTop: theme.space.xs }}>
+              People you watch
+            </Text>
+            {others.map((person) => (
+              <PersonCard key={person.id} person={person} live={isFocused} onPress={() => openPerson(person)} />
+            ))}
+          </>
+        )}
+
+        {mine.data?.length > 0 && (
+          <TouchableOpacity
+            onPress={() => router.push("/family/viewers")}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            style={{ ...card, flexDirection: "row", alignItems: "center", gap: theme.space.md, padding: 14 }}
+          >
+            <View style={{
+              width: 44, height: 44, borderRadius: 12, backgroundColor: theme.primarySoft,
+              alignItems: "center", justifyContent: "center",
+            }}>
+              <MaterialCommunityIcons name="account-eye-outline" size={24} color={theme.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: theme.font.semibold, fontSize: theme.size.md, color: theme.text }}>Who can see you</Text>
+              <Text style={{ fontFamily: theme.font.regular, fontSize: theme.size.sm, color: theme.textMuted, marginTop: 2 }}>
+                {viewers === 1 ? "1 person" : `${viewers} people`}{pendingViewers > 0 ? ` · ${pendingViewers} pending` : ""}
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={22} color={theme.placeholder} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <InviteRelativeSheet visible={inviteOpen} onClose={() => setInviteOpen(false)} />
+    </>
+  );
+}
+
 function GuestHome() {
   const openSignup = useUIStore((state) => state.openSignup);
   const openLogin = useUIStore((state) => state.openLogin);
@@ -231,6 +355,8 @@ function UserHome({ onAddDevice }) {
       <View style={{ marginTop: theme.space.lg }}>
         <AccountCard />
       </View>
+
+      <FamilySection />
 
       {isLoading ? (
         <ActivityIndicator color={theme.primary} style={{ marginTop: theme.space.xl }} />

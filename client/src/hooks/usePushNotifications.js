@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { PermissionsAndroid, Platform } from "react-native";
-import { useRouter } from "expo-router";
 import * as Device from "expo-device";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,6 +11,7 @@ import {
   onTokenRefresh,
 } from "@react-native-firebase/messaging";
 import { notificationKeys } from "@/hooks/useNotifications";
+import { useOpenDevice } from "@/hooks/useRelatives";
 import { registerPushToken } from "@/services/notifications";
 import useAuthStore from "@/store/AuthStore";
 
@@ -34,7 +34,7 @@ function register(token) {
 
 export function usePushNotifications() {
   const isLoggedIn = useAuthStore((s) => !!s.user);
-  const router = useRouter();
+  const openDevice = useOpenDevice();
   const queryClient = useQueryClient();
   const openedInitial = useRef(false);
 
@@ -72,7 +72,7 @@ export function usePushNotifications() {
     const messaging = getMessaging();
     const open = (message) => {
       const deviceId = message?.data?.deviceId;
-      if (deviceId) router.push(`/devices/${encodeURIComponent(deviceId)}`);
+      if (deviceId) openDevice(deviceId);
     };
 
     if (!openedInitial.current) {
@@ -80,5 +80,5 @@ export function usePushNotifications() {
       getInitialNotification(messaging).then(open);
     }
     return onNotificationOpenedApp(messaging, open);
-  }, [isLoggedIn, router]);
+  }, [isLoggedIn, openDevice]);
 }
