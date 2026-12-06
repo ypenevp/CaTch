@@ -4,6 +4,7 @@
 #include "config.h"
 #include "secrets.h"
 #include "core/Log.h"
+#include "dataset/DatasetRecorder.h"
 #include "net/BleProvisioning.h"
 #include "net/DeviceStorage.h"
 #include "net/NetworkTask.h"
@@ -17,7 +18,12 @@
 static_assert(sizeof(DEVICE_ID) - 1 >= DEVICE_ID_MIN_LENGTH, "DEVICE_ID must be at least 8 characters (backend rule)");
 static_assert(sizeof(DEVICE_ID) - 1 <= DEVICE_ID_MAX_LENGTH, "DEVICE_ID must be at most 23 characters (BLE name limit)");
 
-enum class Mode { Provisioning, Running };
+// secrets.h files made before the dataset recorder do not have the flag
+#ifndef DATASET_RECORDING_ENABLED
+#define DATASET_RECORDING_ENABLED false
+#endif
+
+enum class Mode { Provisioning, Running, Recording };
 
 static Mode mode = Mode::Provisioning;
 
@@ -33,6 +39,10 @@ static DeviceConfig provisionedConfig;
 static bool announcedConnected = false;
 static bool lastWifiConnected = false;
 static bool lastMqttConnected = false;
+
+// Dataset recording state
+static RecorderState lastRecorderState = RecorderState::Idle;
+static uint32_t lastCountdownSecond = 0;
 
 // ---------- helpers ----------
 
@@ -76,6 +86,12 @@ static void startRunningMode(const DeviceConfig &config) {
     networkStartRunning(config);
 }
 
+static void startRecordingMode() {
+    mode = Mode::Recording;
+    logPrintf("MODE", "Dataset recording: no BLE / Wi-Fi / MQTT, takes go to USB serial");
+    recorderBegin();
+}
+
 static void checkFactoryReset() {
     if (digitalRead(SELECT_PIN) != LOW) {
         return;
@@ -108,6 +124,10 @@ static void onNextButton(bool pressed) {
     if (!pressed) {
         return;
     }
+    if (mode == Mode::Recording) {
+        recorderNextPressed(millis());
+        return;
+    }
     if (waitingForConfirmation()) {
         bleRejectPressed();
         buzzerPlay(Sound::Rejected);
@@ -119,6 +139,10 @@ static void onNextButton(bool pressed) {
 static void onSelectButton(bool pressed) {
     logPrintf("BUTTON", "SELECT %s", pressed ? "pressed" : "released");
     if (!pressed) {
+        return;
+    }
+    if (mode == Mode::Recording) {
+        recorderSelectPressed(millis());
         return;
     }
     if (waitingForConfirmation()) {
@@ -217,6 +241,39 @@ static void updateRunning(bool newMotionSample) {
     }
 }
 
+static void updateRecording(uint32_t now) {
+    MotionSample sample;
+    if (motionTakeFastSample(sample)) {
+        recorderAddSample(sample);
+    }
+    recorderUpdate(now);
+
+    RecorderStatus status;
+    recorderGetStatus(now, status);
+    if (status.state != lastRecorderState) {
+        logPrintf("RECORDER", "State %s -> %s", recorderStateName(lastRecorderState), recorderStateName(status.state));
+        bool takeActive = lastRecorderState == RecorderState::Countdown || lastRecorderState == RecorderState::Recording;
+        if (status.state == RecorderState::Recording) {
+            buzzerPlay(Sound::RecordStart);
+        } else if (status.state == RecorderState::Sending) {
+            buzzerPlay(Sound::RecordDone);
+        } else if (status.state == RecorderState::Idle && takeActive) {
+            buzzerPlay(Sound::Rejected);   // take cancelled or dropped
+        }
+        lastRecorderState = status.state;
+        lastCountdownSecond = 0;
+    }
+
+    // One tick per countdown second: 3, 2, 1
+    if (status.state == RecorderState::Countdown) {
+        uint32_t second = (status.remainingMs + 999) / 1000;
+        if (second != lastCountdownSecond) {
+            buzzerPlay(Sound::RecordTick);
+            lastCountdownSecond = second;
+        }
+    }
+}
+
 static void updateScreen(uint32_t now) {
     DisplayData data;
     data.running = mode == Mode::Running;
@@ -229,6 +286,10 @@ static void updateScreen(uint32_t now) {
     vitalsRead(data.vitals);
     data.steps = stepCount();
     data.soundEnabled = buzzerIsEnabled();
+    data.recording = mode == Mode::Recording;
+    if (data.recording) {
+        recorderGetStatus(now, data.recorder);
+    }
     displayUpdate(now, data);
 }
 
@@ -256,7 +317,9 @@ void setup() {
     networkBegin();
 
     DeviceConfig config;
-    if (loadDeviceConfig(config)) {
+    if (DATASET_RECORDING_ENABLED) {
+        startRecordingMode();
+    } else if (loadDeviceConfig(config)) {
         startRunningMode(config);
     } else {
         startProvisioningMode();
@@ -273,6 +336,8 @@ void loop() {
 
     if (mode == Mode::Provisioning) {
         updateProvisioning(now);
+    } else if (mode == Mode::Recording) {
+        updateRecording(now);
     } else {
         updateRunning(newMotionSample);
     }

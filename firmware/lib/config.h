@@ -106,4 +106,15 @@
 // "CaTch-" (6) + DEVICE_ID, so the ID can be at most 23 characters.
 #define DEVICE_ID_MAX_LENGTH 23
 
+// ==================== DATASET RECORDER ====================
+
+// Used only when DATASET_RECORDING_ENABLED is true in secrets.h.
+// Samples are the raw 50 Hz reads (STEP_SAMPLE_INTERVAL_MS), the same rate
+// the AI model is trained on.
+#define RECORDER_COUNTDOWN_MS 3000          // beeps before a take starts
+#define RECORDER_MAX_TAKE_MS 60000          // longest take the buffer holds
+#define RECORDER_MAX_SAMPLES (RECORDER_MAX_TAKE_MS / STEP_SAMPLE_INTERVAL_MS + 50)
+#define RECORDER_BUTTON_TRIM_MS 500         // dropped at the end when SELECT stops a take
+#define RECORDER_SEND_ROWS_PER_LOOP 20      // serial rows per loop() while sending
+
 #endif

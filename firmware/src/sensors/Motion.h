@@ -19,4 +19,8 @@ bool motionUpdate(uint32_t now);
 bool motionIsReady();
 bool motionGetLatest(MotionSample &sample);
 
+// Every 50 Hz read (STEP_SAMPLE_INTERVAL_MS), for the dataset recorder.
+// True once per new read.
+bool motionTakeFastSample(MotionSample &sample);
+
 #endif

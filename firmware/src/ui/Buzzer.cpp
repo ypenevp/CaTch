@@ -15,6 +15,9 @@ static const ToneStep PAIRING_SUCCESS_STEPS[] = {{1500, 100}, {0, 50}, {2000, 10
 static const ToneStep CONNECTED_STEPS[] = {{2000, 80}, {0, 60}, {2500, 80}};
 static const ToneStep ERROR_STEPS[] = {{700, 200}, {0, 80}, {700, 200}};
 static const ToneStep FACTORY_RESET_STEPS[] = {{1000, 400}};
+static const ToneStep RECORD_TICK_STEPS[] = {{1800, 60}};
+static const ToneStep RECORD_START_STEPS[] = {{2500, 300}};
+static const ToneStep RECORD_DONE_STEPS[] = {{2500, 100}, {0, 60}, {2000, 100}, {0, 60}, {1500, 160}};
 
 #define STEP_COUNT(steps) (sizeof(steps) / sizeof(steps[0]))
 
@@ -45,6 +48,9 @@ static const char *soundName(Sound sound) {
         case Sound::Connected:      return "connected";
         case Sound::Error:          return "error";
         case Sound::FactoryReset:   return "factory reset";
+        case Sound::RecordTick:     return "record tick";
+        case Sound::RecordStart:    return "record start";
+        case Sound::RecordDone:     return "record done";
     }
     return "unknown";
 }
@@ -87,6 +93,9 @@ void buzzerPlay(Sound sound) {
         case Sound::Connected:      steps = CONNECTED_STEPS;       count = STEP_COUNT(CONNECTED_STEPS); break;
         case Sound::Error:          steps = ERROR_STEPS;           count = STEP_COUNT(ERROR_STEPS); break;
         case Sound::FactoryReset:   steps = FACTORY_RESET_STEPS;   count = STEP_COUNT(FACTORY_RESET_STEPS); break;
+        case Sound::RecordTick:     steps = RECORD_TICK_STEPS;     count = STEP_COUNT(RECORD_TICK_STEPS); break;
+        case Sound::RecordStart:    steps = RECORD_START_STEPS;    count = STEP_COUNT(RECORD_START_STEPS); break;
+        case Sound::RecordDone:     steps = RECORD_DONE_STEPS;     count = STEP_COUNT(RECORD_DONE_STEPS); break;
     }
 
     logPrintf("BUZZER", "Play: %s", soundName(sound));

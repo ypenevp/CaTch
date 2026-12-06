@@ -2,6 +2,7 @@
 #define DISPLAY_H
 
 #include <Arduino.h>
+#include "dataset/DatasetRecorder.h"
 #include "net/BleProvisioning.h"
 #include "net/NetworkTask.h"
 #include "sensors/Motion.h"
@@ -20,6 +21,8 @@ struct DisplayData {
     VitalsSample vitals;
     uint32_t steps;                  // since power-on
     bool soundEnabled;
+    bool recording;                  // dataset recording mode (DATASET_RECORDING_ENABLED)
+    RecorderStatus recorder;         // filled only when recording
 };
 
 // What main.cpp has to do after a button press on the display

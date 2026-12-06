@@ -29,6 +29,7 @@ static uint8_t selectedScreen = SCREEN_HOME;
 static bool menuOpen = false;
 static bool redrawNow = true;
 static uint32_t lastRefresh = 0;
+static bool recordingFrameShown = false;
 
 // ---------- drawing helpers ----------
 
@@ -198,6 +199,50 @@ static void drawSettings(const DisplayData &data) {
     drawFooter("NEXT:back SEL:toggle");
 }
 
+static void drawRecorder(const DisplayData &data) {
+    const RecorderStatus &rec = data.recorder;
+    char line[24];
+
+    drawHeader(data.motionReady ? "DATASET" : "NO SENSOR");
+    if (!rec.bufferReady) {
+        drawCentered("NO MEMORY", 2, 18);
+        drawCentered("Recording disabled", 1, 40);
+        return;
+    }
+
+    switch (rec.state) {
+        case RecorderState::Idle:
+            snprintf(line, sizeof(line), "%u/%u", rec.activityNumber, rec.activityCount);
+            drawRow(15, "Activity", line);
+            drawCentered(rec.activity, 1, 27);
+            snprintf(line, sizeof(line), "%lu s", (unsigned long)(rec.takeDurationMs / 1000));
+            oled.setCursor(0, 40);
+            oled.print(line);
+            snprintf(line, sizeof(line), "Takes %u", rec.takesSent);
+            drawRightAligned(line, 40);
+            drawFooter("NEXT:next SEL:start");
+            break;
+        case RecorderState::Countdown:
+            drawCentered(rec.activity, 1, 15);
+            snprintf(line, sizeof(line), "%lu", (unsigned long)((rec.remainingMs + 999) / 1000));
+            drawCentered(line, 3, 27);
+            drawFooter("SEL/NEXT: cancel");
+            break;
+        case RecorderState::Recording:
+            drawCentered("REC", 3, 15);
+            snprintf(line, sizeof(line), "%s %lus", rec.activity, (unsigned long)(rec.takeDurationMs / 1000));
+            drawCentered(line, 1, 42);
+            drawFooter("SEL:stop NEXT:drop");
+            break;
+        case RecorderState::Sending:
+            drawCentered("SENDING", 2, 16);
+            snprintf(line, sizeof(line), "%u / %u", rec.sentCount, rec.sampleCount);
+            drawCentered(line, 1, 38);
+            drawFooter("Keep USB connected");
+            break;
+    }
+}
+
 // ---------- public API ----------
 
 bool displayBegin() {
@@ -260,12 +305,27 @@ void displayUpdate(uint32_t now, const DisplayData &data) {
     if (!redrawNow && (uint32_t)(now - lastRefresh) < DISPLAY_REFRESH_MS) {
         return;
     }
+
+    // A take is drawn once: a frame holds the shared I2C bus for ~25 ms and
+    // would leave gaps in the 50 Hz samples being recorded
+    bool takeRunning = data.recording && data.recorder.state == RecorderState::Recording;
+    if (takeRunning && recordingFrameShown) {
+        return;
+    }
+    recordingFrameShown = takeRunning;
+
     redrawNow = false;
     lastRefresh = now;
 
     oled.clearDisplay();
     oled.setTextSize(1);
     oled.setTextColor(SSD1306_WHITE);
+
+    if (data.recording) {
+        drawRecorder(data);
+        oled.display();
+        return;
+    }
 
     bool pairing = !data.running;
     bool pairingBusy = data.provisionStage == ProvisionStage::WifiConnecting ||

@@ -11,7 +11,10 @@ enum class Sound {
     PairingSuccess,   // claimed by the backend, settings saved
     Connected,        // first MQTT connection after boot
     Error,            // Wi-Fi or claim failed
-    FactoryReset      // stored settings cleared
+    FactoryReset,     // stored settings cleared
+    RecordTick,       // dataset recorder: one countdown second
+    RecordStart,      // dataset recorder: the take starts now
+    RecordDone        // dataset recorder: the take is over, sending it
 };
 
 void buzzerBegin(uint8_t pin);
